@@ -1,0 +1,54 @@
+Block 3 - NotificationService Integration Pattern
+=================================================
+
+Question: Which integration pattern (sync or async) would you choose
+for a NotificationService that sends an email when OnTaskCompleted fires?
+
+ANSWER: Asynchronous integration using a Message Broker (RabbitMQ)
+
+Reasoning:
+----------
+1. DECOUPLING
+   TaskService should not depend on NotificationService directly.
+   If the email service is down, task completion should still succeed.
+
+2. PERFORMANCE
+   Sending an email is slow (network call to SMTP server).
+   With async messaging, the user gets an instant response,
+   and the email is sent in the background.
+
+3. RESILIENCE
+   If NotificationService crashes, messages queue up in RabbitMQ
+   and are processed when it comes back online. No data loss.
+
+4. SCALABILITY
+   Multiple NotificationService instances can consume from
+   the same queue independently.
+
+How it works with RabbitMQ:
+---------------------------
+1. TaskService publishes a "task.completed" event to a RabbitMQ exchange
+   when CompleteTask() is called and OnTaskCompleted fires.
+
+2. NotificationService subscribes to the queue, receives the event,
+   and sends the email.
+
+Example message payload:
+{
+  "taskId": "guid-here",
+  "taskTitle": "Fix login bug",
+  "completedAt": "2025-01-01T12:00:00Z"
+}
+
+Technologies:
+-------------
+- Message Broker : RabbitMQ (or Azure Service Bus for cloud)
+- .NET Library   : MassTransit (abstracts RabbitMQ nicely in .NET)
+- Alternative    : If very simple/low traffic, HTTP webhook (REST POST)
+                   to NotificationService works, but is tightly coupled
+                   and not resilient.
+
+Conclusion:
+-----------
+RabbitMQ + MassTransit is the production-grade choice.
+HTTP/REST is acceptable only for simple internal tools with low traffic.
